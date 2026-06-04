@@ -1,0 +1,9 @@
+[package]
+name = "mini-db"
+version = "0.1.0"
+edition = "2021"
+description = "A mini SQLite-like database engine written in Rust"
+
+[dependencies]
+thiserror = "2"
+rustyline = "15"

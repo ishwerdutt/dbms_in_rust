@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MiniDB System Design Specification</title>
+    <!-- Outfit Font for Headings, Inter for Body, JetBrains Mono for Code -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Mermaid.js for beautiful vector diagrams -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <script>
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'default',
+            securityLevel: 'loose',
+            flowchart: {
+                useMaxWidth: true,
+                htmlLabels: true
+            }
+        });
+    </script>
+
+    <style>
+        :root {
+            --bg-base: #f8fafc;
+            --bg-surface: #ffffff;
+            --bg-card: #f1f5f9;
+            --border-color: #e2e8f0;
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            --primary: #7c3aed;
+            --primary-glow: rgba(124, 58, 237, 0.08);
+            --accent: #db2777;
+            --success: #059669;
+            --warning: #d97706;
+            --danger: #dc2626;
+            --sidebar-width: 280px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-base);
+            color: var(--text-primary);
+            display: flex;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg-base);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--primary);
+        }
+
+        /* Sidebar navigation */
+        aside {
+            width: var(--sidebar-width);
+            height: 100vh;
+            background-color: var(--bg-surface);
+            border-right: 1px solid var(--border-color);
+            position: fixed;
+            top: 0;
+            left: 0;
+            display: flex;
+            flex-direction: column;
+            padding: 2rem 1.5rem;
+            z-index: 100;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.5rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 2.5rem;
+        }
+
+        .logo i {
+            color: var(--primary);
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            -webkit-background-clip: initial;
+            -webkit-text-fill-color: initial;
+        }
+
+        .nav-links {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .nav-links a {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            color: var(--text-secondary);
+            text-decoration: none;
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+
+        .nav-links a:hover, .nav-links a.active {
+            color: var(--primary);
+            background-color: var(--primary-glow);
+            box-shadow: inset 3px 0 0 var(--primary);
+        }
+
+        .nav-links i {
+            font-size: 1.1rem;
+        }
+
+        /* Main content container */
+        main {
+            margin-left: var(--sidebar-width);
+            flex: 1;
+            padding: 3rem 4rem;
+            max-width: 1200px;
+        }
+
+        header {
+            margin-bottom: 4rem;
+            position: relative;
+        }
+
+        .gradient-banner {
+            position: absolute;
+            top: -10%;
+            left: -10%;
+            width: 400px;
+            height: 400px;
+            background: radial-gradient(circle, var(--primary-glow) 0%, rgba(248, 250, 252, 0) 70%);
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        h1 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 3rem;
+            font-weight: 800;
+            margin-bottom: 1rem;
+            letter-spacing: -0.025em;
+            background: linear-gradient(to right, #0f172a, #334155);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .tagline {
+            font-size: 1.2rem;
+            color: var(--text-secondary);
+            font-weight: 400;
+        }
+
+        /* Section Layouts */
+        section {
+            margin-bottom: 5rem;
+            scroll-margin-top: 2rem;
+        }
+
+        h2 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.75rem;
+            color: #0f172a;
+        }
+
+        h2 i {
+            color: var(--primary);
+        }
+
+        h3 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.35rem;
+            font-weight: 600;
+            margin-top: 2.5rem;
+            margin-bottom: 1rem;
+            color: #0f172a;
+        }
+
+        p {
+            color: var(--text-secondary);
+            line-height: 1.625;
+            margin-bottom: 1.5rem;
+            font-size: 1.05rem;
+        }
+
+        /* Callout blocks */
+        .callout {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-left: 4px solid var(--primary);
+            padding: 1.25rem 1.5rem;
+            border-radius: 8px;
+            margin-bottom: 2rem;
+            display: flex;
+            gap: 1rem;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.02);
+        }
+
+        .callout-icon {
+            color: var(--primary);
+            flex-shrink: 0;
+            margin-top: 0.15rem;
+        }
+
+        .callout-content h4 {
+            font-size: 1.05rem;
+            font-weight: 600;
+            margin-bottom: 0.35rem;
+            color: #0f172a;
+        }
+
+        .callout-content p {
+            margin-bottom: 0;
+            font-size: 0.95rem;
+        }
+
+        .callout.warning {
+            border-left-color: var(--warning);
+        }
+        .callout.warning .callout-icon {
+            color: var(--warning);
+        }
+
+        .callout.danger {
+            border-left-color: var(--danger);
+        }
+        .callout.danger .callout-icon {
+            color: var(--danger);
+        }
+
+        /* Grid features */
+        .grid-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2.5rem;
+        }
+
+        .card {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1.75rem;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.02);
+        }
+
+        .card:hover {
+            border-color: var(--primary);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px -15px var(--primary-glow);
+        }
+
+        .card-icon {
+            width: 48px;
+            height: 48px;
+            background-color: var(--bg-card);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--primary);
+            margin-bottom: 1.25rem;
+        }
+
+        .card h3 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 0.75rem;
+            color: #0f172a;
+        }
+
+        .card p {
+            font-size: 0.95rem;
+            margin-bottom: 0;
+        }
+
+        /* Interactive Byte Explorer */
+        .explorer-container {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 2rem;
+            margin-bottom: 2.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.02);
+        }
+
+        .tab-buttons {
+            display: flex;
+            gap: 0.75rem;
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 1rem;
+        }
+
+        .tab-btn {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-family: 'Outfit', sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .tab-btn.active {
+            color: var(--primary);
+            background-color: var(--primary-glow);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+        }
+
+        .byte-map {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-bottom: 1.5rem;
+        }
+
+        .byte-block {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 0.75rem 1rem;
+            text-align: center;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            user-select: none;
+            color: var(--text-primary);
+        }
+
+        .byte-block:hover {
+            border-color: var(--primary);
+            background-color: var(--primary-glow);
+        }
+
+        .byte-block.active {
+            background-color: var(--primary);
+            border-color: var(--primary);
+            color: white;
+            box-shadow: 0 0 15px rgba(124, 58, 237, 0.3);
+        }
+
+        /* Detail Panel for Explorer */
+        .detail-panel {
+            background-color: var(--bg-base);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1.5rem;
+        }
+
+        .detail-panel h4 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.15rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .detail-panel p {
+            font-size: 0.95rem;
+            margin-bottom: 0;
+        }
+
+        /* Interactive Pipeline Visualizer */
+        .pipeline-flow {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            margin-bottom: 2.5rem;
+        }
+
+        .pipeline-step {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.25rem 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .pipeline-step:hover {
+            border-color: var(--accent);
+            background-color: rgba(219, 39, 119, 0.03);
+        }
+
+        .pipeline-step.active {
+            border-color: var(--primary);
+            background-color: var(--primary-glow);
+        }
+
+        .step-number {
+            width: 36px;
+            height: 36px;
+            background-color: var(--bg-card);
+            border: 2px solid var(--border-color);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 700;
+            color: var(--text-secondary);
+            transition: all 0.2s;
+        }
+
+        .pipeline-step.active .step-number {
+            border-color: var(--primary);
+            color: var(--primary);
+            background-color: var(--bg-surface);
+        }
+
+        .step-text h3 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+            color: #0f172a;
+        }
+
+        .step-text p {
+            font-size: 0.9rem;
+            margin-bottom: 0;
+        }
+
+        .step-arrow {
+            position: absolute;
+            right: 1.5rem;
+            color: var(--text-secondary);
+            transition: transform 0.2s ease;
+        }
+
+        .pipeline-step.active .step-arrow {
+            transform: rotate(90deg);
+            color: var(--primary);
+        }
+
+        .step-content {
+            display: none;
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-top: none;
+            border-radius: 0 0 10px 10px;
+            padding: 1.5rem;
+            margin-top: -1rem;
+            margin-bottom: 1rem;
+        }
+
+        /* Code Block formatting */
+        pre {
+            background-color: #f8fafc;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1.25rem;
+            overflow-x: auto;
+            margin-bottom: 1.5rem;
+        }
+
+        code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+            color: #334155;
+        }
+
+        /* Table styling */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 2.5rem;
+        }
+
+        th {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            font-family: 'Outfit', sans-serif;
+            font-weight: 600;
+            text-align: left;
+            padding: 0.75rem 1rem;
+        }
+
+        td {
+            border: 1px solid var(--border-color);
+            padding: 0.75rem 1rem;
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+        }
+
+        tr:nth-child(even) {
+            background-color: rgba(0, 0, 0, 0.01);
+        }
+
+        /* Visual diagram container */
+        .mermaid-container {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 2rem;
+            margin-bottom: 2.5rem;
+            display: flex;
+            justify-content: center;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.02);
+        }
+
+        .tx-diagram {
+            display: flex;
+            align-items: center;
+            justify-content: space-around;
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 2.5rem;
+            margin-bottom: 2rem;
+            gap: 1.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.02);
+        }
+
+        .tx-box {
+            background-color: var(--bg-base);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1.25rem;
+            text-align: center;
+            width: 180px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        }
+
+        .tx-box.active {
+            border-color: var(--primary);
+            box-shadow: 0 0 15px var(--primary-glow);
+        }
+
+        .tx-box h5 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.05rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: #0f172a;
+        }
+
+        .tx-arrow {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: var(--text-secondary);
+        }
+
+        .tx-arrow i {
+            font-size: 1.5rem;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- SIDEBAR NAVIGATION -->
+    <aside>
+        <div class="logo">
+            <i data-lucide="database"></i>
+            <span>MINIDB DOCS</span>
+        </div>
+        <ul class="nav-links">
+            <li><a href="#overview" class="active"><i data-lucide="info"></i>Overview</a></li>
+            <li><a href="#storage"><i data-lucide="layers"></i>Page & Storage</a></li>
+            <li><a href="#btree"><i data-lucide="binary"></i>B-Tree Balancing</a></li>
+            <li><a href="#serialization"><i data-lucide="database"></i>Serialization</a></li>
+            <li><a href="#pipeline"><i data-lucide="git-branch"></i>Query Pipeline</a></li>
+            <li><a href="#transactions"><i data-lucide="shield-check"></i>ACID Transactions</a></li>
+            <li><a href="#cli"><i data-lucide="terminal"></i>Meta Commands</a></li>
+        </ul>
+    </aside>
+
+    <!-- MAIN PANEL -->
+    <main>
+        <header>
+            <div class="gradient-banner"></div>
+            <h1>MiniDB Architecture Deep Dive</h1>
+            <div class="tagline">An in-depth guide to the core architecture, memory layout, B-Tree, and transactional engine of MiniDB. Custom light-theme edition.</div>
+        </header>
+
+        <!-- OVERVIEW SECTION -->
+        <section id="overview">
+            <h2><i data-lucide="info"></i>1. Relational Storage Architecture (DBMS vs Flat Files)</h2>
+            <p>Traditional flat files (like JSON or CSV) require parsing the entire dataset from start to finish on every query. This scale is highly inefficient. MiniDB bypasses this constraint by implementing a professional **slotted page B-Tree storage engine** that organizes tables into uniform 4KB pages and caches blocks in memory dynamically.</p>
+            
+            <h3>Core Component Architecture Diagram</h3>
+            <p>This flowchart maps the lifecycle of a query from raw SQL text to hardware file modifications:</p>
+            
+            <div class="mermaid-container">
+                <div class="mermaid">
+                    graph TD
+                        SQL["Raw SQL String Query"] --> Tokenizer["Tokenizer (lexes characters into symbols)"]
+                        Tokenizer --> Parser["Parser (recursive-descent statement matching)"]
+                        Parser --> Executor["Query Executor (Volcano Iterator engine)"]
+                        Executor <--> Catalog["Schema Catalog Manager"]
+                        Executor <--> BTree["B-Tree Engine (maps records to keys)"]
+                        Catalog <--> BTree
+                        BTree <--> Pager["Pager (4KB segment memory Cache)"]
+                        Pager <--> Journal["Rollback Snapshot Journal"]
+                        Pager <--> Disk[("Disk Storage (.db File)")]
+
+                        style SQL fill:#ede9fe,stroke:#8b5cf6,stroke-width:2px;
+                        style Executor fill:#fce7f3,stroke:#db2777,stroke-width:2px;
+                        style Disk fill:#f0fdf4,stroke:#16a34a,stroke-width:2px;
+                </div>
+            </div>
+            
+            <div class="grid-cards">
+                <div class="card">
+                    <div class="card-icon"><i data-lucide="code-2"></i></div>
+                    <h3>SQL Parser Pipeline</h3>
+                    <p>Acts as the database frontend. Performs lexing (converting raw SQL characters into structural token tags) and parses them via recursive-descent syntax tree mappings.</p>
+                </div>
+                <div class="card">
+                    <div class="card-icon"><i data-lucide="hash"></i></div>
+                    <h3>B-Tree Balancing Engine</h3>
+                    <p>Ensures fast record searching. Indexes columns and row data inside physical disk pages. Splits full nodes and promotes separator keys recursively.</p>
+                </div>
+                <div class="card">
+                    <div class="card-icon"><i data-lucide="save"></i></div>
+                    <h3>Page Cache & Rollback Pager</h3>
+                    <p>Coordinates filesystem I/O. Maintains a virtual page array cache, intercepts writes, and creates snapshot copies to enable clean ROLLBACK queries.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- STORAGE & PAGE ARCHITECTURE -->
+        <section id="storage">
+            <h2><i data-lucide="layers"></i>2. Memory Page Layer & Slotted Layout</h2>
+            <p>MiniDB structures database files as uniform **4KB (4096-byte)** binary blocks. Segmenting records into uniform pages allows the database to read and write blocks aligning directly with physical SSD/HDD sector layouts.</p>
+            
+            <h3>Slotted Page Layout Diagram</h3>
+            <p>The slotted-page layout resolves data fragmentation. Cell pointers grow downward from the header (offset 5 onwards), while variable-width records (keys & values) grow upward from the page footer (offset 4095 downwards).</p>
+
+            <div class="mermaid-container">
+                <div class="mermaid">
+                    graph LR
+                        subgraph SlottedPage ["Slotted Page (4096 Bytes)"]
+                            Header["Page Header (Page Type, Cell Count, Free Space offset)"] --> CellPtrs["Cell Pointers Array (Grows Downwards ➔)"]
+                            CellPtrs --> FreeSpace["Free Space Area (Shrinks as data is inserted)"]
+                            FreeSpace --> CellPayloads["Cell Payloads Array (Grows Upwards ➔)"]
+                        end
+                        style Header fill:#fef3c7,stroke:#d97706;
+                        style CellPtrs fill:#ede9fe,stroke:#7c3aed;
+                        style FreeSpace fill:#f1f5f9,stroke:#94a3b8,stroke-dasharray: 5 5;
+                        style CellPayloads fill:#fce7f3,stroke:#db2777;
+                </div>
+            </div>
+
+            <p>Use the interactive explorer below to select and examine byte segments inside a database page:</p>
+
+            <div class="explorer-container">
+                <div class="tab-buttons">
+                    <button class="tab-btn active" onclick="switchPageTab('header')">Page 0 (File Header)</button>
+                    <button class="tab-btn" onclick="switchPageTab('leaf')">Leaf B-Tree Page</button>
+                </div>
+
+                <!-- Page 0 Map -->
+                <div id="header-map" class="byte-map">
+                    <div class="byte-block active" onclick="showBlockDetail('magic', 'Magic Header Bytes (Offsets 0-8)', 'Contains the ASCII signature verification key `b&quot;MiniDB\\x00\\x01&quot;`. The database reads these bytes first to verify the file is compatible.')">MAGIC [8B]</div>
+                    <div class="byte-block" onclick="showBlockDetail('pagesize', 'Page Size Identifier (Offsets 8-12)', '4-byte Little Endian integer representing database block size. Hardcoded to `4096` to map to physical sector bounds.')">PAGE_SIZE [4B]</div>
+                    <div class="byte-block" onclick="showBlockDetail('totalpages', 'Total Database Pages (Offsets 12-16)', '4-byte Little Endian integer tracking the total allocated pages in the physical file. The pager reads this to locate the EOF boundary.')">TOTAL_PAGES [4B]</div>
+                    <div class="byte-block" onclick="showBlockDetail('catalog', 'Catalog Root Pointer (Offsets 16-20)', '4-byte Little Endian pointer holding the root page number of the core Schema catalog. Used to find tables.')">CATALOG_ROOT [4B]</div>
+                    <div class="byte-block" style="flex: 1; min-width: 150px;" onclick="showBlockDetail('reserved', 'Reserved Padding Offset (Offsets 20-100)', '80 bytes of zero-filled padding reserved for future transaction markers and engine enhancements.')">RESERVED PADDING [80B]</div>
+                </div>
+
+                <!-- Leaf B-Tree Page Map -->
+                <div id="leaf-map" class="byte-map" style="display: none;">
+                    <div class="byte-block" onclick="showBlockDetail('pagetype', 'Page Type Identifier (Offset 0)', '1 byte defining the B-Tree node type (`0x02` = Leaf Page, `0x01` = Internal Page).')">PAGE_TYPE [1B]</div>
+                    <div class="byte-block" onclick="showBlockDetail('cellcount', 'Cell Count Counter (Offsets 1-3)', '2-byte Little Endian integer storing the number of active cells (records) in this page.')">CELL_COUNT [2B]</div>
+                    <div class="byte-block" onclick="showBlockDetail('freespace', 'Free Space Offset (Offsets 3-5)', '2-byte Little Endian pointer indicating the starting offset of unallocated page space.')">FREE_SPACE [2B]</div>
+                    <div class="byte-block" onclick="showBlockDetail('cellptrs', 'Cell Pointer Offsets (Offsets 5+)', 'An array of sorted 2-byte offsets. Each index points to the starting location of cell payloads at the bottom of the page. Grows downwards.')">CELL POINTERS [ARRAY]</div>
+                    <div class="byte-block" style="flex: 1; min-width: 120px; background-color: rgba(0,0,0,0.01); border-style: dashed;" onclick="showBlockDetail('freearea', 'Free Space Window', 'The variable-width space between the cell pointers and cell payloads. Shrinks as cells are added.')">FREE SPACE WINDOW</div>
+                    <div class="byte-block" onclick="showBlockDetail('cells', 'Cell Payloads (Offsets 4095-...)', 'Stores the serialized binary keys and values. Grows upwards from the bottom edge of the page.')">CELL PAYLOADS [<- GROWS UP]</div>
+                </div>
+
+                <div class="detail-panel">
+                    <h4 id="detail-title"><i data-lucide="info"></i>Magic Header Bytes (Offsets 0-8)</h4>
+                    <p id="detail-desc">Contains the ASCII signature verification key `b"MiniDB\x00\x01"`. The database reads these bytes first to verify the file is compatible.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- B-TREE BALANCING ENGINE -->
+        <section id="btree">
+            <h2><i data-lucide="binary"></i>3. The B-Tree Balancing Engine</h2>
+            <p>B-Trees are balanced search trees designed to map efficiently to disk page offsets. When a B-Tree Leaf Page runs out of free space during record insertion, it performs a **split operation** to keep search times logarithmic ($O(\log N)$).</p>
+
+            <h3>Node Split Lifecycle Diagram</h3>
+            <p>This flowchart maps out how a page split occurs and how the median divider key is promoted upwards to the routing parent page:</p>
+
+            <div class="mermaid-container">
+                <div class="mermaid">
+                    graph TD
+                        SplitStart["Page is Full during Insert"] --> AllocPage["Allocate new sibling Page on Disk"]
+                        AllocPage --> Distribute["Move second half of sorted cells to the new page"]
+                        Distribute --> FindMedian["Extract median separator cell key"]
+                        FindMedian --> InsertParent{"Parent page exists?"}
+                        InsertParent -->|Yes| Promote["Insert separator key & child pointer into Parent Page"]
+                        InsertParent -->|No| CreateRoot["Create new Root page, point children pointers to both splits"]
+                        Promote --> UpdateCatalog["Update Table Catalog root page pointer if root shifted"]
+                        CreateRoot --> UpdateCatalog
+                        
+                        style SplitStart fill:#fef2f2,stroke:#ef4444;
+                        style CreateRoot fill:#ede9fe,stroke:#7c3aed;
+                        style UpdateCatalog fill:#f0fdf4,stroke:#16a34a;
+                </div>
+            </div>
+
+            <pre><code>// Example Split implementation structure
+fn split_leaf(page_bytes: &amp;mut [u8], new_page_bytes: &amp;mut [u8]) -> (Vec&lt;u8&gt;, u32) {
+    let cell_count = get_cell_count(page_bytes);
+    let split_idx = cell_count / 2;
+    
+    // Distribute right half of cell pointers and values to the new page...
+    // Return separator key along with child page offset pointer.
+}</code></pre>
+        </section>
+
+        <!-- SERIALIZATION PROTOCOL -->
+        <section id="serialization">
+            <h2><i data-lucide="database"></i>4. Serialization Protocol & Type System</h2>
+            <p>MiniDB serializes all database row columns sequentially using explicit type tags. By avoiding fixed column offsets, we can dynamically add new columns to a table (via `ALTER TABLE ADD COLUMN`) without needing to rebuild or rewrite existing row bytes stored on disk.</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Tag Byte</th>
+                        <th>Logical Type</th>
+                        <th>Byte Payload Layout</th>
+                        <th>Rust / Database Serialization Details</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>`0`</td>
+                        <td>**NULL**</td>
+                        <td>0 bytes</td>
+                        <td>No value stored. The parser notes existence of the field but saves no payload bytes.</td>
+                    </tr>
+                    <tr>
+                        <td>`1`</td>
+                        <td>**INTEGER**</td>
+                        <td>8 bytes</td>
+                        <td>`i64` in Little-Endian byte-order. Handles auto-incremented counters and primary keys.</td>
+                    </tr>
+                    <tr>
+                        <td>`2`</td>
+                        <td>**REAL**</td>
+                        <td>8 bytes</td>
+                        <td>`f64` in Little-Endian byte-order. Represents decimals and fractions.</td>
+                    </tr>
+                    <tr>
+                        <td>`3`</td>
+                        <td>**TEXT**</td>
+                        <td>4B Length + UTF-8 payload</td>
+                        <td>A `u32` length indicator followed by raw string bytes. Decoded via `String::from_utf8`.</td>
+                    </tr>
+                    <tr>
+                        <td>`4`</td>
+                        <td>**BOOLEAN**</td>
+                        <td>1 byte</td>
+                        <td>`0x00` represents False, `0x01` represents True.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- QUERY PIPELINE -->
+        <section id="pipeline">
+            <h2><i data-lucide="git-branch"></i>5. The Query Execution Pipeline</h2>
+            <p>MiniDB uses the Volcano query model. Queries are evaluated sequentially step-by-step to minimize RAM footprint. Click on the steps below to see exactly how data moves:</p>
+
+            <div class="pipeline-flow">
+                <div class="pipeline-step active" onclick="togglePipelineStep(1)">
+                    <div class="step-number">1</div>
+                    <div class="step-text">
+                        <h3>Tokenize & Parse Statement</h3>
+                        <p>Partitions the query string into valid syntactic symbols and filters out comments (`--`).</p>
+                    </div>
+                    <i data-lucide="chevron-right" class="step-arrow"></i>
+                </div>
+                <div id="step-1-content" class="step-content" style="display: block;">
+                    <p>The parser utilizes recursive descent with operator precedence. Column references and aliases are parsed safely. Semicolons act as query termination markers.</p>
+                    <pre><code>// Example AST statement node representation
+pub enum Statement {
+    Select(SelectStatement),
+    Insert(InsertStatement),
+    CreateTable(CreateTableStatement),
+    AlterTable(AlterTableStatement),
+}</code></pre>
+                </div>
+
+                <div class="pipeline-step" onclick="togglePipelineStep(2)">
+                    <div class="step-number">2</div>
+                    <div class="step-text">
+                        <h3>Filter & Group (Aggregations)</h3>
+                        <p>Filters rows matching the `WHERE` clause and performs dynamic grouping operations.</p>
+                    </div>
+                    <i data-lucide="chevron-right" class="step-arrow"></i>
+                </div>
+                <div id="step-2-content" class="step-content">
+                    <p>If a `GROUP BY` is present, the executor aggregates records into a hash map. Because floating-point numbers do not implement hashing (`f64` is not `Hash` or `Eq` in Rust), grouping values are serialized into byte vectors (`Vec<u8>`) to serve as reliable group keys.</p>
+                </div>
+
+                <div class="pipeline-step" onclick="togglePipelineStep(3)">
+                    <div class="step-number">3</div>
+                    <div class="step-text">
+                        <h3>Project, Sort & Slice</h3>
+                        <p>Builds the final projected column results, sorts them, and applies limits/offsets.</p>
+                    </div>
+                    <i data-lucide="chevron-right" class="step-arrow"></i>
+                </div>
+                <div id="step-3-content" class="step-content">
+                    <p>If a table schema was modified using `ALTER TABLE ADD COLUMN`, rows already stored on disk will contain fewer bytes than the current schema columns list. During projection, MiniDB compares the lengths and pads missing fields with `Value::Null` automatically, protecting the engine from array index overflows.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- TRANSACTIONS -->
+        <section id="transactions">
+            <h2><i data-lucide="shield-check"></i>6. ACID Transactions & Rollback Journaling</h2>
+            <p>MiniDB guarantees transactional safety using a page-level rollback journal. Before any page in the page cache is modified, a copy of the page is written to a journal buffer. This allows full restoration if a query fails or if a `ROLLBACK` is requested.</p>
+
+            <div class="tx-diagram">
+                <div class="tx-box active">
+                    <i data-lucide="play" style="color: var(--primary); margin-bottom: 0.5rem;"></i>
+                    <h5>1. BEGIN</h5>
+                    <p style="font-size: 0.8rem; color: var(--text-secondary);">Enters transaction mode; snapshots catalog pointers and page allocations.</p>
+                </div>
+                <div class="tx-arrow">
+                    <i data-lucide="arrow-right"></i>
+                </div>
+                <div class="tx-box">
+                    <i data-lucide="copy" style="color: var(--warning); margin-bottom: 0.5rem;"></i>
+                    <h5>2. MUTATE</h5>
+                    <p style="font-size: 0.8rem; color: var(--text-secondary);">Clones original page contents into the journal before writing modifications.</p>
+                </div>
+                <div class="tx-arrow">
+                    <i data-lucide="arrow-right"></i>
+                </div>
+                <div class="tx-box">
+                    <i data-lucide="rotate-ccw" style="color: var(--danger); margin-bottom: 0.5rem;"></i>
+                    <h5>3. ROLLBACK</h5>
+                    <p style="font-size: 0.8rem; color: var(--text-secondary);">Swaps cloned pages back to the cache to discard any modified state.</p>
+                </div>
+            </div>
+
+            <p>When a transaction commits, all modified dirty pages are flushed to the disk. By deferring disk updates during transaction execution, MiniDB minimizes file system writes, allowing operations like bulk CSV imports to run at memory speeds.</p>
+        </section>
+
+        <!-- META COMMAND REFERENCE -->
+        <section id="cli">
+            <h2><i data-lucide="terminal"></i>7. Interactive Shell Meta Commands</h2>
+            <p>The MiniDB REPL reads user input and parses statements. It supports meta-commands (prefixed with `.`) to open files, check database structure, and export data. Standard SQL statements must end with a semicolon (`;`).</p>
+
+            <pre><code>minidb&gt; .help
+  Meta-commands:
+    .open &lt;file&gt;      Open/create a database file
+    .tables           List all tables
+    .schema &lt;tbl&gt;     Show CREATE TABLE for &lt;tbl&gt;
+    .import &lt;csv&gt; &lt;t&gt; Import CSV file &lt;csv&gt; into table &lt;t&gt;
+    .export &lt;t&gt; &lt;csv&gt; Export table &lt;t&gt; to CSV file &lt;csv&gt;
+    .dump [tbl]       Dump table schema and inserts (all if omitted)
+    .count &lt;tbl&gt;      Get quick row count for &lt;tbl&gt;
+    .exit             Exit the REPL
+    .help             Show this help</code></pre>
+        </section>
+    </main>
+
+    <!-- JS INTERACTIVE LOGIC -->
+    <script>
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        // Switch between File Header and B-Tree Page Map in Explorer
+        function switchPageTab(tab) {
+            const headerMap = document.getElementById('header-map');
+            const leafMap = document.getElementById('leaf-map');
+            const buttons = document.querySelectorAll('.tab-btn');
+
+            if (tab === 'header') {
+                headerMap.style.display = 'flex';
+                leafMap.style.display = 'none';
+                buttons[0].classList.add('active');
+                buttons[1].classList.remove('active');
+                showBlockDetail('magic', 'Magic Header Bytes (Offsets 0-8)', 'Contains the ASCII signature verification key `b&quot;MiniDB\\x00\\x01&quot;`. The database reads these bytes first to verify the file is compatible.');
+            } else {
+                headerMap.style.display = 'none';
+                leafMap.style.display = 'flex';
+                buttons[0].classList.remove('active');
+                buttons[1].classList.add('active');
+                showBlockDetail('pagetype', 'Page Type Identifier (Offset 0)', '1 byte defining the B-Tree node type (`0x02` = Leaf Page, `0x01` = Internal Page).');
+            }
+        }
+
+        // Display details of clicked block in Explorer
+        function showBlockDetail(id, title, desc) {
+            document.getElementById('detail-title').innerHTML = `<i data-lucide="info"></i> ${title}`;
+            document.getElementById('detail-desc').innerText = desc;
+            lucide.createIcons();
+
+            // Toggle active status in view
+            const blocks = document.querySelectorAll('.byte-block');
+            blocks.forEach(block => block.classList.remove('active'));
+
+            const target = event.currentTarget;
+            if (target) {
+                target.classList.add('active');
+            }
+        }
+
+        // Toggle interactive steps in the SQL pipeline
+        function togglePipelineStep(stepNum) {
+            const steps = document.querySelectorAll('.pipeline-step');
+            const contents = document.querySelectorAll('.step-content');
+
+            steps.forEach((step, idx) => {
+                if (idx + 1 === stepNum) {
+                    step.classList.toggle('active');
+                    const isDisplayed = contents[idx].style.display === 'block';
+                    contents[idx].style.display = isDisplayed ? 'none' : 'block';
+                } else {
+                    step.classList.remove('active');
+                    contents[idx].style.display = 'none';
+                }
+            });
+        }
+    </script>
+</body>
+</html>
